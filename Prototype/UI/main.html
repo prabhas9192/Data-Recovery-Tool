@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Simple Data Recovery Tool</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        h1 {
+            text-align: center;
+        }
+        .section {
+            margin-bottom: 15px;
+        }
+        button {
+            padding: 10px 15px;
+            cursor: pointer;
+        }
+        .results {
+            height: 150px;
+            border: 1px solid #ccc;
+            padding: 10px;
+            overflow-y: auto;
+            background: #fafafa;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Data Recovery Tool</h1>
+
+    <!-- Select Disk or Image -->
+    <div class="section">
+        <label>Select Disk Image:</label><br>
+        <input type="file">
+    </div>
+
+    <!-- Scan Type -->
+    <div class="section">
+        <label>Scan Type:</label><br>
+        <input type="radio" name="scan" checked> Quick Scan<br>
+        <input type="radio" name="scan"> Deep Scan
+    </div>
+
+    <!-- Scan Button -->
+    <div class="section">
+        <button>Start Scan</button>
+    </div>
+
+    <!-- Results -->
+    <div class="section">
+        <label>Found Files:</label>
+        <div class="results">
+            <p>scan results will appear here...</p>
+        </div>
+    </div>
+
+    <!-- Recover Button -->
+    <div class="section">
+        <button>Recover Selected Files</button>
+    </div>
+</div>
+
+</body>
+</html>
