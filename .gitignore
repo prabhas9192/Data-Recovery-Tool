@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# Forensic Image Files (Generated during tests)
+*.img
+*.raw
+*.dd
+*.bin
+*.iso
+!samples/.gitkeep
+
+# Recovery Outputs
+Recovered_Files/
+/tmp/recov_*
+/tmp/cloned_*
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
