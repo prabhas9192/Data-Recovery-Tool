@@ -1,4 +1,4 @@
-// Modern Storage & File Explorer Controller (Zero Emojis, Pure SVG Icons)
+// Storage Explorer & Data Recovery - Core Frontend Logic (Zero Emojis, Pure SVG Icons)
 
 const state = {
   mode: "live", // "live" | "carve"
@@ -17,17 +17,17 @@ const state = {
   scanInterval: null,
 };
 
-// SVG Icon Definitions (Clean Lucide-style)
+// SVG Icon Helpers
 const ICONS = {
-  folder: `<svg class="w-10 h-10 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>`,
-  fileText: `<svg class="w-10 h-10 text-blue-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`,
-  image: `<svg class="w-10 h-10 text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`,
-  audio: `<svg class="w-10 h-10 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`,
-  video: `<svg class="w-10 h-10 text-purple-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.18" ry="2.18"></rect><line x1="7" y1="4" x2="7" y2="20"></line><line x1="17" y1="4" x2="17" y2="20"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>`,
-  database: `<svg class="w-10 h-10 text-pink-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>`,
-  archive: `<svg class="w-10 h-10 text-amber-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>`,
-  code: `<svg class="w-10 h-10 text-rose-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`,
-  hardDrive: `<svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line></svg>`,
+  folder: `<svg style="width: 38px; height: 38px; color: #f59e0b;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>`,
+  fileText: `<svg style="width: 36px; height: 36px; color: #3b82f6;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`,
+  image: `<svg style="width: 36px; height: 36px; color: #10b981;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`,
+  audio: `<svg style="width: 36px; height: 36px; color: #06b6d4;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`,
+  video: `<svg style="width: 36px; height: 36px; color: #8b5cf6;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="7" y1="4" x2="7" y2="20"></line><line x1="17" y1="4" x2="17" y2="20"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>`,
+  database: `<svg style="width: 36px; height: 36px; color: #ec4899;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>`,
+  archive: `<svg style="width: 36px; height: 36px; color: #f97316;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>`,
+  code: `<svg style="width: 36px; height: 36px; color: #f43f5e;" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`,
+  hardDrive: `<svg style="width: 15px; height: 15px; color: var(--text-dim);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line></svg>`,
 };
 
 // Helper: Format Bytes
@@ -38,7 +38,7 @@ function formatBytes(bytes) {
   return (bytes / Math.pow(1024, i)).toFixed(2) + " " + units[i];
 }
 
-// Get Icon & Kind based on extension or MIME
+// Categorization helper
 function getFileKindInfo(ext, mime = "") {
   ext = (ext || "").toLowerCase().replace(".", "");
   if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"].includes(ext)) {
@@ -60,7 +60,7 @@ function getFileKindInfo(ext, mime = "") {
     return { kind: "Archive", icon: ICONS.archive, category: "archives" };
   }
   if (["py", "js", "ts", "html", "css", "json", "c", "cpp", "rs", "go", "sh"].includes(ext)) {
-    return { kind: "Code / Script", icon: ICONS.code, category: "code" };
+    return { kind: "Code", icon: ICONS.code, category: "code" };
   }
   return { kind: ext ? `${ext.toUpperCase()} File` : "Binary File", icon: ICONS.fileText, category: "other" };
 }
@@ -70,8 +70,6 @@ function getFileKindInfo(ext, mime = "") {
 async function navigateTo(targetPath, addToHistory = true) {
   state.mode = "live";
   updateModeButtons();
-
-  const container = document.getElementById("files-view-container");
   document.getElementById("folder-stats-text").textContent = "Loading directory...";
 
   try {
@@ -99,20 +97,20 @@ async function navigateTo(targetPath, addToHistory = true) {
     }
     updateHistoryButtons();
 
-    // Render Breadcrumbs
+    // Breadcrumbs
     renderBreadcrumbs(data.breadcrumbs);
 
-    // Update Storage Footer Bar
+    // Footer Volume Capacity
     if (data.disk_usage && data.disk_usage.free_formatted) {
-      document.getElementById("sidebar-storage-text").textContent = `${data.disk_usage.free_formatted} Free`;
-      document.getElementById("sidebar-storage-bar").style.width = `${data.disk_usage.percent}%`;
+      document.getElementById("footer-capacity-text").textContent = `${data.disk_usage.free_formatted} Free`;
+      document.getElementById("footer-capacity-bar").style.width = `${data.disk_usage.percent}%`;
     }
 
-    // Render Items
+    // Render Canvas
     renderCurrentItems();
 
   } catch (err) {
-    document.getElementById("folder-stats-text").textContent = `Error loading directory: ${err.message}`;
+    document.getElementById("folder-stats-text").textContent = `Error: ${err.message}`;
   }
 }
 
@@ -128,8 +126,8 @@ function renderBreadcrumbs(crumbs = []) {
     .map((c, idx) => {
       const isLast = idx === crumbs.length - 1;
       return `
-      <span class="breadcrumb-item ${isLast ? "active" : ""}" onclick="navigateTo('${c.path}')">${c.name}</span>
-      ${!isLast ? '<span class="breadcrumb-separator">/</span>' : ""}
+      <span class="breadcrumb-pill ${isLast ? "active" : ""}" onclick="navigateTo('${c.path}')">${c.name}</span>
+      ${!isLast ? '<span class="breadcrumb-sep">/</span>' : ""}
     `;
     })
     .join("");
@@ -138,7 +136,7 @@ function renderBreadcrumbs(crumbs = []) {
 // --- Sidebar Drives & Quick Access ---
 
 async function loadSidebar() {
-  // 1. Quick Access Locations
+  // Quick Access
   try {
     const res = await fetch("/api/fs/quick_access");
     const data = await res.json();
@@ -147,70 +145,68 @@ async function loadSidebar() {
       qaContainer.innerHTML = data.locations
         .map((loc) => {
           return `
-          <button class="nav-item truncate" onclick="navigateTo('${loc.path}')">
-            <svg class="w-4 h-4 mr-2.5 text-zinc-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <li class="nav-item" onclick="navigateTo('${loc.path}')">
+            <svg style="width: 14px; height: 14px; color: var(--text-dim);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
             </svg>
-            <span class="truncate">${loc.name}</span>
-          </button>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${loc.name}</span>
+          </li>
         `;
         })
         .join("");
     }
   } catch (err) {}
 
-  // 2. Drives and Volumes
+  // Drives & Images
   try {
     const res = await fetch("/api/devices");
     const data = await res.json();
     const drivesContainer = document.getElementById("sidebar-drives-list");
     let html = "";
 
-    // Primary system disk
     if (data.devices) {
       data.devices
         .filter((d) => d.mountpoint && d.mountpoint !== "Unmounted" && d.mountpoint !== "[SWAP]")
         .forEach((d) => {
           html += `
-            <div class="drive-card" onclick="navigateTo('${d.mountpoint}')">
-              <div class="flex items-center space-x-2">
+            <div class="drive-widget" onclick="navigateTo('${d.mountpoint}')">
+              <div class="drive-widget-title">
                 ${ICONS.hardDrive}
-                <div class="truncate text-xs font-semibold text-zinc-200">${d.label || d.name}</div>
+                <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${d.label || d.name}</span>
               </div>
-              <div class="text-[11px] text-zinc-400 font-mono mt-1">${d.size_formatted} &bull; ${d.fstype}</div>
+              <div class="drive-widget-meta">${d.size_formatted} &bull; ${d.fstype}</div>
             </div>
           `;
         });
     }
 
-    // Disk images (e.g. demo_disk.img)
     if (data.images) {
       data.images.forEach((img) => {
         html += `
-          <div class="drive-card" onclick="selectCarveTarget('${img.path}')">
-            <div class="flex items-center space-x-2">
-              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <div class="drive-widget" onclick="selectCarveTarget('${img.path}')">
+            <div class="drive-widget-title">
+              <svg style="width: 14px; height: 14px; color: var(--accent);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="10"></circle>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
-              <div class="truncate text-xs font-semibold text-zinc-200">${img.name}</div>
+              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${img.name}</span>
             </div>
-            <div class="text-[11px] text-emerald-400 font-mono mt-0.5">Raw Disk Image (${img.size_formatted})</div>
+            <div class="drive-widget-meta" style="color: var(--accent);">Raw Image (${img.size_formatted})</div>
           </div>
         `;
       });
     }
 
-    drivesContainer.innerHTML = html || '<div class="text-xs text-zinc-500 px-2 py-1">No secondary drives</div>';
+    drivesContainer.innerHTML = html || '<div style="font-size: 0.72rem; color: var(--text-dim); padding: 4px 8px;">No drives detected</div>';
   } catch (err) {}
 }
 
-window.selectCarveTarget = function (imgPath) {
-  state.activeTargetDisk = imgPath;
-  openScannerModal(imgPath);
+window.selectCarveTarget = function (path) {
+  state.activeTargetDisk = path;
+  openScannerModal(path);
 };
 
-// --- Item Rendering (Grid & List Views) ---
+// --- Item Rendering (Grid & List) ---
 
 function renderCurrentItems() {
   const gridContainer = document.getElementById("grid-container");
@@ -223,7 +219,6 @@ function renderCurrentItems() {
     const folders = state.currentDirectoryData.folders || [];
     const files = state.currentDirectoryData.files || [];
 
-    // Filter folders and files
     const filteredFolders = folders.filter((f) => f.name.toLowerCase().includes(search));
     const filteredFiles = files.filter((f) => {
       if (search && !f.name.toLowerCase().includes(search)) return false;
@@ -240,57 +235,54 @@ function renderCurrentItems() {
     const totalCount = filteredFolders.length + filteredFiles.length;
     document.getElementById("folder-stats-text").textContent = `${totalCount} item${totalCount !== 1 ? "s" : ""}`;
 
-    // 1. Render Grid View
+    // Grid View
     let gridHtml = "";
-
-    // Folders
     filteredFolders.forEach((folder) => {
       gridHtml += `
-        <div class="file-grid-item" onclick="selectItem(event, ${JSON.stringify(folder).replace(/"/g, '&quot;')})" ondblclick="navigateTo('${folder.path}')">
-          <div class="file-grid-thumbnail">${ICONS.folder}</div>
-          <div class="text-xs font-semibold text-zinc-200 truncate" title="${folder.name}">${folder.name}</div>
-          <div class="text-[11px] text-zinc-500 mt-0.5">Folder</div>
+        <div class="file-card" onclick="selectItem(event, ${JSON.stringify(folder).replace(/"/g, '&quot;')})" ondblclick="navigateTo('${folder.path}')">
+          <div class="file-thumb">${ICONS.folder}</div>
+          <div class="file-card-name" title="${folder.name}">${folder.name}</div>
+          <div class="file-card-meta"><span>Folder</span></div>
         </div>
       `;
     });
 
-    // Files
     filteredFiles.forEach((file) => {
       const kindInfo = getFileKindInfo(file.extension);
-      let thumbContent = kindInfo.icon;
+      let thumb = kindInfo.icon;
       if (kindInfo.isImage) {
-        thumbContent = `<img src="/api/fs/file?path=${encodeURIComponent(file.path)}" loading="lazy" class="rounded">`;
+        thumb = `<img src="/api/fs/file?path=${encodeURIComponent(file.path)}" loading="lazy">`;
       }
 
       gridHtml += `
-        <div class="file-grid-item" onclick="selectItem(event, ${JSON.stringify(file).replace(/"/g, '&quot;')})" data-path="${file.path}">
-          <div class="file-grid-thumbnail">${thumbContent}</div>
-          <div class="text-xs font-semibold text-zinc-200 truncate" title="${file.name}">${file.name}</div>
-          <div class="flex items-center justify-between text-[11px] text-zinc-400 font-mono mt-1">
+        <div class="file-card" onclick="selectItem(event, ${JSON.stringify(file).replace(/"/g, '&quot;')})" data-path="${file.path}">
+          <div class="file-thumb">${thumb}</div>
+          <div class="file-card-name" title="${file.name}">${file.name}</div>
+          <div class="file-card-meta">
             <span>${file.size_formatted}</span>
-            <span class="text-zinc-500 uppercase">${file.extension || ""}</span>
+            <span style="text-transform: uppercase;">${file.extension || ""}</span>
           </div>
         </div>
       `;
     });
 
-    gridContainer.innerHTML = gridHtml || '<div class="col-span-full py-12 text-center text-zinc-500 text-xs">This folder is empty.</div>';
+    gridContainer.innerHTML = gridHtml || '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-dim); padding: 40px; font-size: 0.8rem;">Folder is empty</div>';
 
-    // 2. Render List View
+    // List View
     let listHtml = "";
     filteredFolders.forEach((folder) => {
       listHtml += `
-        <tr onclick="selectItem(event, ${JSON.stringify(folder).replace(/"/g, '&quot;')})" ondblclick="navigateTo('${folder.path}')" class="cursor-pointer">
-          <td><input type="checkbox" class="rounded bg-zinc-800"></td>
-          <td class="font-medium text-zinc-200 flex items-center space-x-2">
-            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
-            <span class="truncate">${folder.name}</span>
+        <tr onclick="selectItem(event, ${JSON.stringify(folder).replace(/"/g, '&quot;')})" ondblclick="navigateTo('${folder.path}')" style="cursor: pointer;">
+          <td><input type="checkbox"></td>
+          <td style="font-weight: 600; display: flex; align-items: center; gap: 8px;">
+            <svg style="width: 15px; height: 15px; color: #f59e0b;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+            <span>${folder.name}</span>
           </td>
-          <td class="text-zinc-400">Folder</td>
-          <td class="font-mono text-zinc-500">--</td>
-          <td class="font-mono text-zinc-400 text-xs">${folder.modified}</td>
-          <td class="text-right">
-            <button onclick="navigateTo('${folder.path}')" class="btn btn-secondary text-xs py-0.5 px-2">Open</button>
+          <td style="color: var(--text-dim);">Folder</td>
+          <td style="font-family: ui-monospace, monospace; color: var(--text-dim);">--</td>
+          <td style="font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--text-dim);">${folder.modified}</td>
+          <td style="text-align: right;">
+            <button onclick="navigateTo('${folder.path}')" class="quick-btn" style="font-size: 0.72rem; padding: 2px 8px;">Open</button>
           </td>
         </tr>
       `;
@@ -299,17 +291,17 @@ function renderCurrentItems() {
     filteredFiles.forEach((file) => {
       const kindInfo = getFileKindInfo(file.extension);
       listHtml += `
-        <tr onclick="selectItem(event, ${JSON.stringify(file).replace(/"/g, '&quot;')})" class="cursor-pointer">
-          <td><input type="checkbox" class="rounded bg-zinc-800"></td>
-          <td class="font-medium text-zinc-200 flex items-center space-x-2">
-            <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path></svg>
-            <span class="truncate">${file.name}</span>
+        <tr onclick="selectItem(event, ${JSON.stringify(file).replace(/"/g, '&quot;')})" style="cursor: pointer;">
+          <td><input type="checkbox"></td>
+          <td style="font-weight: 500; display: flex; align-items: center; gap: 8px;">
+            <svg style="width: 15px; height: 15px; color: var(--text-dim);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path></svg>
+            <span>${file.name}</span>
           </td>
-          <td class="text-zinc-400">${kindInfo.kind}</td>
-          <td class="font-mono text-zinc-300">${file.size_formatted}</td>
-          <td class="font-mono text-zinc-400 text-xs">${file.modified}</td>
-          <td class="text-right">
-            <button onclick="inspectFileHex('${file.path}')" class="btn btn-secondary text-xs py-0.5 px-2">Hex</button>
+          <td style="color: var(--text-dim);">${kindInfo.kind}</td>
+          <td style="font-family: ui-monospace, monospace;">${file.size_formatted}</td>
+          <td style="font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--text-dim);">${file.modified}</td>
+          <td style="text-align: right;">
+            <button onclick="inspectFileHex('${file.path}')" class="quick-btn" style="font-size: 0.72rem; padding: 2px 8px;">Hex</button>
           </td>
         </tr>
       `;
@@ -317,7 +309,6 @@ function renderCurrentItems() {
 
     tbodyList.innerHTML = listHtml;
   } else {
-    // Carve Mode: Display recovered / carved artifacts
     renderCarvedItems();
   }
 }
@@ -335,7 +326,7 @@ async function loadCarvedMode() {
     state.carvedData = data.files || [];
     renderCarvedItems();
   } catch (err) {
-    document.getElementById("folder-stats-text").textContent = "No scan active. Start a scan to discover files.";
+    document.getElementById("folder-stats-text").textContent = "No scan active.";
   }
 }
 
@@ -350,8 +341,8 @@ function renderCarvedItems() {
     return true;
   });
 
-  document.getElementById("folder-stats-text").textContent = `${filtered.length} carved file${filtered.length !== 1 ? "s" : ""}`;
-  document.getElementById("breadcrumb-container").innerHTML = `<span class="breadcrumb-item active">Carved & Recovered Artifacts (${filtered.length})</span>`;
+  document.getElementById("folder-stats-text").textContent = `${filtered.length} carved artifact${filtered.length !== 1 ? "s" : ""}`;
+  document.getElementById("breadcrumb-container").innerHTML = `<span class="breadcrumb-pill active">Carved & Recovered Files (${filtered.length})</span>`;
 
   // Grid
   let gridHtml = "";
@@ -359,36 +350,38 @@ function renderCarvedItems() {
     const kindInfo = getFileKindInfo(f.extension);
     let thumb = kindInfo.icon;
     if (kindInfo.isImage) {
-      thumb = `<img src="/api/file/preview?id=${f.id}" loading="lazy" class="rounded">`;
+      thumb = `<img src="/api/file/preview?id=${f.id}" loading="lazy">`;
     }
 
     gridHtml += `
-      <div class="file-grid-item" onclick="selectItem(event, ${JSON.stringify(f).replace(/"/g, '&quot;')})">
-        <div class="file-grid-thumbnail">${thumb}</div>
-        <div class="text-xs font-semibold text-zinc-200 truncate" title="${f.name}">${f.name}</div>
-        <div class="flex items-center justify-between text-[11px] font-mono mt-1">
-          <span class="text-zinc-400">${formatBytes(f.size)}</span>
-          <span class="text-emerald-400 font-bold">${Math.round(f.confidence * 100)}%</span>
+      <div class="file-card" onclick="selectItem(event, ${JSON.stringify(f).replace(/"/g, '&quot;')})">
+        <div class="file-thumb">${thumb}</div>
+        <div class="file-card-name" title="${f.name}">${f.name}</div>
+        <div class="file-card-meta">
+          <span>${formatBytes(f.size)}</span>
+          <span style="color: var(--accent); font-weight: 700;">${Math.round(f.confidence * 100)}%</span>
         </div>
-        <div class="text-[10px] text-zinc-500 font-mono mt-0.5 truncate">0x${f.start_offset.toString(16).toUpperCase()}</div>
+        <div style="font-size: 0.65rem; color: var(--text-dim); font-family: ui-monospace, monospace; margin-top: 2px;">
+          0x${f.start_offset.toString(16).toUpperCase()}
+        </div>
       </div>
     `;
   });
 
-  gridContainer.innerHTML = gridHtml || '<div class="col-span-full py-12 text-center text-zinc-500 text-xs">No carved files found yet. Run Deep Scan above.</div>';
+  gridContainer.innerHTML = gridHtml || '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-dim); padding: 40px; font-size: 0.8rem;">No carved files found yet. Run Deep Scan above.</div>';
 
   // List
   let listHtml = "";
   filtered.forEach((f) => {
     listHtml += `
-      <tr onclick="selectItem(event, ${JSON.stringify(f).replace(/"/g, '&quot;')})" class="cursor-pointer">
-        <td><input type="checkbox" class="rounded bg-zinc-800"></td>
-        <td class="font-medium text-zinc-200 truncate">${f.name}</td>
+      <tr onclick="selectItem(event, ${JSON.stringify(f).replace(/"/g, '&quot;')})" style="cursor: pointer;">
+        <td><input type="checkbox"></td>
+        <td style="font-weight: 600;">${f.name}</td>
         <td>${f.signature_name}</td>
-        <td class="font-mono text-zinc-300">${formatBytes(f.size)}</td>
-        <td class="font-mono text-zinc-400 text-xs">0x${f.start_offset.toString(16).toUpperCase()}</td>
-        <td class="text-right">
-          <button onclick="recoverSingleFile('${f.id}')" class="btn btn-primary text-xs py-0.5 px-2">Recover</button>
+        <td style="font-family: ui-monospace, monospace;">${formatBytes(f.size)}</td>
+        <td style="font-family: ui-monospace, monospace; font-size: 0.72rem; color: var(--text-dim);">0x${f.start_offset.toString(16).toUpperCase()}</td>
+        <td style="text-align: right;">
+          <button onclick="recoverSingleFile('${f.id}')" class="quick-btn accent" style="font-size: 0.72rem; padding: 2px 8px;">Recover</button>
         </td>
       </tr>
     `;
@@ -400,21 +393,20 @@ function updateModeButtons() {
   const btnLive = document.getElementById("mode-btn-live");
   const btnCarve = document.getElementById("mode-btn-carve");
   if (state.mode === "live") {
-    btnLive.className = "flex-1 py-1 px-2 rounded-md text-xs font-semibold text-zinc-100 bg-zinc-800 shadow-sm flex items-center justify-center space-x-1.5 transition-all";
-    btnCarve.className = "flex-1 py-1 px-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 flex items-center justify-center space-x-1.5 transition-all";
+    btnLive.classList.add("active");
+    btnCarve.classList.remove("active");
   } else {
-    btnCarve.className = "flex-1 py-1 px-2 rounded-md text-xs font-semibold text-zinc-100 bg-zinc-800 shadow-sm flex items-center justify-center space-x-1.5 transition-all";
-    btnLive.className = "flex-1 py-1 px-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 flex items-center justify-center space-x-1.5 transition-all";
+    btnCarve.classList.add("active");
+    btnLive.classList.remove("active");
   }
 }
 
-// --- File Inspector & Preview Panel ---
+// --- File Inspector & Quick Preview ---
 
 function selectItem(event, item) {
   state.selectedItem = item;
 
-  // Highlight active card
-  document.querySelectorAll(".file-grid-item").forEach((el) => el.classList.remove("selected"));
+  document.querySelectorAll(".file-card").forEach((el) => el.classList.remove("selected"));
   if (event && event.currentTarget) {
     event.currentTarget.classList.add("selected");
   }
@@ -425,7 +417,7 @@ function selectItem(event, item) {
   const kindEl = document.getElementById("insp-kind");
   const modEl = document.getElementById("insp-modified");
   const pathEl = document.getElementById("insp-path");
-  const carveMeta = document.getElementById("insp-carve-meta");
+  const carveBox = document.getElementById("insp-carve-box");
 
   nameEl.textContent = item.name;
   pathEl.textContent = item.path || item.source_path || item.name;
@@ -435,7 +427,7 @@ function selectItem(event, item) {
     sizeEl.textContent = "Folder";
     kindEl.textContent = "Directory";
     modEl.textContent = item.modified || "--";
-    carveMeta.classList.add("hidden");
+    carveBox.style.display = "none";
     document.getElementById("btn-insp-recover").disabled = true;
     return;
   }
@@ -447,27 +439,26 @@ function selectItem(event, item) {
     sizeEl.textContent = formatBytes(item.size);
     kindEl.textContent = item.signature_name || item.extension;
     modEl.textContent = `Offset 0x${item.start_offset.toString(16).toUpperCase()}`;
-    carveMeta.classList.remove("hidden");
+    carveBox.style.display = "block";
     document.getElementById("insp-confidence").textContent = `${Math.round(item.confidence * 100)}% Verified`;
 
     const kindInfo = getFileKindInfo(item.extension);
     if (kindInfo.isImage) {
-      previewBox.innerHTML = `<img src="/api/file/preview?id=${item.id}" class="max-h-full max-w-full rounded object-contain">`;
+      previewBox.innerHTML = `<img src="/api/file/preview?id=${item.id}">`;
     } else {
       previewBox.innerHTML = kindInfo.icon;
     }
   } else {
-    // Live file
     sizeEl.textContent = item.size_formatted || formatBytes(item.size);
     const kindInfo = getFileKindInfo(item.extension, item.mime_type);
     kindEl.textContent = kindInfo.kind;
     modEl.textContent = item.modified || "--";
-    carveMeta.classList.add("hidden");
+    carveBox.style.display = "none";
 
     if (kindInfo.isImage) {
-      previewBox.innerHTML = `<img src="/api/fs/file?path=${encodeURIComponent(item.path)}" class="max-h-full max-w-full rounded object-contain">`;
+      previewBox.innerHTML = `<img src="/api/fs/file?path=${encodeURIComponent(item.path)}">`;
     } else if (kindInfo.category === "media" && ["mp3", "wav", "ogg"].includes(item.extension)) {
-      previewBox.innerHTML = `<audio controls class="w-full"><source src="/api/fs/file?path=${encodeURIComponent(item.path)}"></audio>`;
+      previewBox.innerHTML = `<audio controls style="width: 100%;"><source src="/api/fs/file?path=${encodeURIComponent(item.path)}"></audio>`;
     } else {
       previewBox.innerHTML = kindInfo.icon;
     }
@@ -495,29 +486,29 @@ window.recoverSingleFile = async function (id) {
   }
 };
 
-// --- Forensic Modals Logic ---
+// --- Forensic Modals ---
 
 function openScannerModal(targetPath) {
   const modal = document.getElementById("modal-scanner");
   document.getElementById("modal-scan-target").value = targetPath || state.activeTargetDisk || state.currentPath;
-  modal.classList.remove("hidden");
+  modal.style.display = "flex";
 }
 
 function openHexModal(targetPath, offset = 0) {
   const modal = document.getElementById("modal-hex");
-  modal.classList.remove("hidden");
+  modal.style.display = "flex";
   loadModalHexView(targetPath, offset);
 }
 
 async function loadModalHexView(targetPath, offset = 0) {
   const container = document.getElementById("modal-hex-dump");
-  container.innerHTML = '<span class="text-zinc-500">Loading sector dump...</span>';
+  container.innerHTML = '<span style="color: var(--text-dim); font-size: 0.75rem;">Loading sector dump...</span>';
 
   try {
     const res = await fetch(`/api/hex?target=${encodeURIComponent(targetPath)}&offset=${offset}&length=512`);
     const data = await res.json();
     if (data.error) {
-      container.innerHTML = `<span class="text-red-400">${data.error}</span>`;
+      container.innerHTML = `<span style="color: var(--danger); font-size: 0.75rem;">${data.error}</span>`;
       return;
     }
 
@@ -527,17 +518,16 @@ async function loadModalHexView(targetPath, offset = 0) {
     container.innerHTML = data.rows
       .map((r) => {
         return `
-        <div class="flex hover:bg-zinc-900 py-0.5">
-          <div class="w-20 text-zinc-500">${r.offset_hex}</div>
-          <div class="w-56 text-zinc-200 tracking-wider">${r.hex_col1}</div>
-          <div class="w-56 text-zinc-200 tracking-wider">${r.hex_col2}</div>
-          <div class="flex-1 text-emerald-400 font-mono tracking-tight select-text">|${r.ascii}|</div>
+        <div class="hex-row">
+          <div class="hex-offset">${r.offset_hex}</div>
+          <div class="hex-bytes">${r.hex_col1}  ${r.hex_col2}</div>
+          <div class="hex-ascii">|${r.ascii}|</div>
         </div>
       `;
       })
       .join("");
   } catch (err) {
-    container.innerHTML = `<span class="text-red-400">${err.message}</span>`;
+    container.innerHTML = `<span style="color: var(--danger); font-size: 0.75rem;">${err.message}</span>`;
   }
 }
 
@@ -555,10 +545,9 @@ async function startModalScan() {
     const data = await res.json();
     if (data.success) {
       document.getElementById("modal-btn-start-scan").disabled = true;
-      document.getElementById("modal-btn-pause-scan").disabled = false;
       document.getElementById("modal-btn-stop-scan").disabled = false;
       document.getElementById("modal-scan-status-badge").textContent = "SCANNING";
-      document.getElementById("modal-scan-status-badge").className = "badge-success badge-zinc";
+      document.getElementById("modal-scan-status-badge").className = "badge success";
 
       if (state.scanInterval) clearInterval(state.scanInterval);
       state.scanInterval = setInterval(pollModalScan, 300);
@@ -583,10 +572,8 @@ async function pollModalScan() {
     if (st.state === "completed" || st.state === "stopped") {
       clearInterval(state.scanInterval);
       document.getElementById("modal-btn-start-scan").disabled = false;
-      document.getElementById("modal-btn-pause-scan").disabled = true;
       document.getElementById("modal-btn-stop-scan").disabled = true;
       document.getElementById("modal-scan-status-badge").textContent = st.state.toUpperCase();
-      // Auto-switch to carved files view
       loadCarvedMode();
     }
   } catch (err) {}
@@ -595,13 +582,26 @@ async function pollModalScan() {
 // --- App Initialization & Event Listeners ---
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Mode switchers
+  // Theme Selector
+  const themeSelect = document.getElementById("theme-selector");
+  const savedTheme = localStorage.getItem("storage-theme") || "zinc-dark";
+  document.documentElement.setAttribute("data-theme", savedTheme);
+  if (themeSelect) {
+    themeSelect.value = savedTheme;
+    themeSelect.addEventListener("change", (e) => {
+      const theme = e.target.value;
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("storage-theme", theme);
+    });
+  }
+
+  // Mode Switchers
   document.getElementById("mode-btn-live").addEventListener("click", () => {
     navigateTo(state.currentPath || "~");
   });
   document.getElementById("mode-btn-carve").addEventListener("click", loadCarvedMode);
 
-  // Top navigation buttons
+  // Navigation History
   document.getElementById("btn-nav-back").addEventListener("click", () => {
     if (state.historyIndex > 0) {
       state.historyIndex--;
@@ -622,74 +622,71 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Search input
+  // Search
   document.getElementById("input-search").addEventListener("input", (e) => {
     state.searchQuery = e.target.value.trim();
     renderCurrentItems();
   });
 
-  // View switchers
+  // View Mode: Grid vs List
   document.getElementById("btn-view-grid").addEventListener("click", () => {
     state.viewLayout = "grid";
-    document.getElementById("btn-view-grid").className = "p-1.5 rounded text-zinc-100 bg-zinc-800";
-    document.getElementById("btn-view-list").className = "p-1.5 rounded text-zinc-400 hover:text-zinc-200";
-    document.getElementById("grid-container").classList.remove("hidden");
-    document.getElementById("list-container").classList.add("hidden");
+    document.getElementById("btn-view-grid").classList.add("active");
+    document.getElementById("btn-view-list").classList.remove("active");
+    document.getElementById("grid-container").style.display = "grid";
+    document.getElementById("list-container").style.display = "none";
   });
 
   document.getElementById("btn-view-list").addEventListener("click", () => {
     state.viewLayout = "list";
-    document.getElementById("btn-view-list").className = "p-1.5 rounded text-zinc-100 bg-zinc-800";
-    document.getElementById("btn-view-grid").className = "p-1.5 rounded text-zinc-400 hover:text-zinc-200";
-    document.getElementById("grid-container").classList.add("hidden");
-    document.getElementById("list-container").classList.remove("hidden");
+    document.getElementById("btn-view-list").classList.add("active");
+    document.getElementById("btn-view-grid").classList.remove("active");
+    document.getElementById("grid-container").style.display = "none";
+    document.getElementById("list-container").style.display = "block";
   });
 
-  // Sort dropdown
+  // Sort
   document.getElementById("select-sort").addEventListener("change", (e) => {
     state.sort = e.target.value;
     navigateTo(state.currentPath);
   });
 
-  // Category filter pills
-  document.querySelectorAll(".pill-btn").forEach((pill) => {
+  // Category Pills
+  document.querySelectorAll(".cat-pill[data-filter]").forEach((pill) => {
     pill.addEventListener("click", () => {
-      document.querySelectorAll(".pill-btn").forEach((p) => p.classList.remove("active"));
+      document.querySelectorAll(".cat-pill[data-filter]").forEach((p) => p.classList.remove("active"));
       pill.classList.add("active");
       state.categoryFilter = pill.getAttribute("data-filter");
       renderCurrentItems();
     });
   });
 
-  // Inspector toggle
-  const toggleInsp = () => {
+  // Inspector Toggle
+  const toggleInspector = () => {
     state.inspectorVisible = !state.inspectorVisible;
     const panel = document.getElementById("inspector-panel");
     const btn = document.getElementById("btn-toggle-inspector");
     if (state.inspectorVisible) {
-      panel.classList.remove("hidden");
+      panel.style.display = "flex";
       btn.classList.add("active");
     } else {
-      panel.classList.add("hidden");
+      panel.style.display = "none";
       btn.classList.remove("active");
     }
   };
-  document.getElementById("btn-toggle-inspector").addEventListener("click", toggleInsp);
-  document.getElementById("btn-close-inspector").addEventListener("click", toggleInsp);
+  document.getElementById("btn-toggle-inspector").addEventListener("click", toggleInspector);
+  document.getElementById("btn-close-inspector").addEventListener("click", toggleInspector);
 
-  // Quick Action: Scan current drive
-  document.getElementById("btn-scan-current-drive").addEventListener("click", () => {
+  // Scan Drive Action
+  document.getElementById("btn-scan-drive").addEventListener("click", () => {
     openScannerModal(state.currentPath);
   });
 
-  // Forensic Sidebar Tools
+  // Sidebar Tool Buttons
   document.getElementById("nav-btn-scanner").addEventListener("click", () => openScannerModal());
   document.getElementById("nav-btn-hex").addEventListener("click", () => openHexModal(state.activeTargetDisk || state.currentPath));
   document.getElementById("nav-btn-partitions").addEventListener("click", () => {
     window.open(`/api/partitions?target=${encodeURIComponent(state.activeTargetDisk || state.currentPath)}`, "_blank");
-  });
-  document.getElementById("nav-btn-imager").addEventListener("click", () => {
-    alert(`To clone a drive bit-by-bit, use CLI command:\npython3 run.py --cli image <source> <dest.img>`);
   });
   document.getElementById("nav-btn-reports").addEventListener("click", () => {
     window.open("/api/report?format=html", "_blank");
@@ -698,17 +695,16 @@ document.addEventListener("DOMContentLoaded", () => {
   // Modal Closers
   document.querySelectorAll(".modal-close").forEach((btn) => {
     btn.addEventListener("click", () => {
-      btn.closest(".modal-overlay").classList.add("hidden");
+      btn.closest(".modal-overlay").style.display = "none";
     });
   });
 
-  // Scanner modal events
+  // Scanner Modal Events
   document.getElementById("modal-btn-start-scan").addEventListener("click", startModalScan);
   document.getElementById("modal-btn-stop-scan").addEventListener("click", async () => {
     await fetch("/api/scan/stop", { method: "POST" });
     if (state.scanInterval) clearInterval(state.scanInterval);
     document.getElementById("modal-btn-start-scan").disabled = false;
-    document.getElementById("modal-btn-pause-scan").disabled = true;
     document.getElementById("modal-btn-stop-scan").disabled = true;
     document.getElementById("modal-scan-status-badge").textContent = "STOPPED";
   });
@@ -720,10 +716,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isNaN(offset)) loadModalHexView(state.activeTargetDisk || state.currentPath, offset);
   });
 
-  // Refresh drives
-  document.getElementById("btn-refresh-sidebar-drives").addEventListener("click", loadSidebar);
+  // Refresh Drives
+  document.getElementById("btn-refresh-drives").addEventListener("click", loadSidebar);
 
-  // Initial Load: Start at user's home folder
+  // Initial Load
   loadSidebar();
   navigateTo("~");
 });

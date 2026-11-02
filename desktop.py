@@ -62,6 +62,7 @@ def launch_desktop(port: int = 8080) -> None:
     app.setApplicationName("Data Recovery Tool")
 
     url = f"http://127.0.0.1:{free_port}"
+    print(f"[*] Data Recovery Tool Desktop GUI running at: {url}")
     window = RecoveryMainWindow(url)
     window.show()
 
