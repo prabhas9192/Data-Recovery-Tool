@@ -1,839 +1,729 @@
-// Data Recovery Tool - Main Frontend Controller (Zero Emojis, Pure SVG/Clean UI)
+// Modern Storage & File Explorer Controller (Zero Emojis, Pure SVG Icons)
 
 const state = {
-  activeView: "view-targets",
-  currentTarget: "",
-  scanPollingInterval: null,
-  imagePollingInterval: null,
-  activeCategoryFilter: "all",
+  mode: "live", // "live" | "carve"
+  currentPath: "",
+  history: [],
+  historyIndex: -1,
+  viewLayout: "grid", // "grid" | "list"
+  sort: "name_asc",
+  categoryFilter: "all",
   searchQuery: "",
-  selectedFileIds: new Set(),
-  currentHexOffset: 0,
-  hexSectorSize: 512,
+  selectedItem: null,
+  inspectorVisible: true,
+  currentDirectoryData: null,
+  carvedData: null,
+  activeTargetDisk: "",
+  scanInterval: null,
+};
+
+// SVG Icon Definitions (Clean Lucide-style)
+const ICONS = {
+  folder: `<svg class="w-10 h-10 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>`,
+  fileText: `<svg class="w-10 h-10 text-blue-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`,
+  image: `<svg class="w-10 h-10 text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`,
+  audio: `<svg class="w-10 h-10 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`,
+  video: `<svg class="w-10 h-10 text-purple-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2.18" ry="2.18"></rect><line x1="7" y1="4" x2="7" y2="20"></line><line x1="17" y1="4" x2="17" y2="20"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>`,
+  database: `<svg class="w-10 h-10 text-pink-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>`,
+  archive: `<svg class="w-10 h-10 text-amber-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>`,
+  code: `<svg class="w-10 h-10 text-rose-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`,
+  hardDrive: `<svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line></svg>`,
 };
 
 // Helper: Format Bytes
 function formatBytes(bytes) {
-  if (bytes === 0) return "0 B";
-  if (!bytes || bytes < 0) return "0 B";
+  if (!bytes || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
   return (bytes / Math.pow(1024, i)).toFixed(2) + " " + units[i];
 }
 
-// Helper: Toast Notifications
-function showNotification(msg, isError = false) {
-  console.log(`[Notification] ${msg}`);
+// Get Icon & Kind based on extension or MIME
+function getFileKindInfo(ext, mime = "") {
+  ext = (ext || "").toLowerCase().replace(".", "");
+  if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"].includes(ext)) {
+    return { kind: "Image", icon: ICONS.image, category: "images", isImage: true };
+  }
+  if (["mp4", "mkv", "avi", "mov", "webm"].includes(ext)) {
+    return { kind: "Video", icon: ICONS.video, category: "media" };
+  }
+  if (["mp3", "wav", "flac", "ogg", "m4a", "aac"].includes(ext)) {
+    return { kind: "Audio", icon: ICONS.audio, category: "media" };
+  }
+  if (["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md"].includes(ext)) {
+    return { kind: "Document", icon: ICONS.fileText, category: "docs" };
+  }
+  if (["sqlite", "db", "sql", "sqlite3"].includes(ext)) {
+    return { kind: "Database", icon: ICONS.database, category: "databases" };
+  }
+  if (["zip", "7z", "tar", "gz", "rar", "bz2"].includes(ext)) {
+    return { kind: "Archive", icon: ICONS.archive, category: "archives" };
+  }
+  if (["py", "js", "ts", "html", "css", "json", "c", "cpp", "rs", "go", "sh"].includes(ext)) {
+    return { kind: "Code / Script", icon: ICONS.code, category: "code" };
+  }
+  return { kind: ext ? `${ext.toUpperCase()} File` : "Binary File", icon: ICONS.fileText, category: "other" };
 }
 
-// Navigation / View Switcher
-function switchView(viewId) {
-  document.querySelectorAll(".view-panel").forEach((el) => {
-    el.classList.add("hidden");
-    el.classList.remove("active");
-  });
+// --- Navigation & Directory Loading ---
 
-  const targetView = document.getElementById(viewId);
-  if (targetView) {
-    targetView.classList.remove("hidden");
-    targetView.classList.add("active");
-    state.activeView = viewId;
-  }
+async function navigateTo(targetPath, addToHistory = true) {
+  state.mode = "live";
+  updateModeButtons();
 
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    if (btn.getAttribute("data-view") === viewId) {
-      btn.classList.add("active");
-    } else {
-      btn.classList.remove("active");
+  const container = document.getElementById("files-view-container");
+  document.getElementById("folder-stats-text").textContent = "Loading directory...";
+
+  try {
+    const [sortField, sortOrder] = state.sort.split("_");
+    const res = await fetch(
+      `/api/fs/browse?path=${encodeURIComponent(targetPath || "")}&sort=${sortField}&order=${sortOrder}`
+    );
+    const data = await res.json();
+
+    if (data.error) {
+      alert(data.error);
+      return;
     }
-  });
 
-  // Dynamic header titles
-  const titles = {
-    "view-targets": ["Storage Targets & Disks", "Discover drives, raw partitions, and disk images"],
-    "view-scanner": ["File Carving Engine", "Scan sector-by-sector to recover deleted artifacts"],
-    "view-files": ["Carved Files Explorer", "Review, inspect and restore identified files"],
-    "view-hex": ["Sector Hex Viewer", "Low-level sector and byte structure inspector"],
-    "view-partitions": ["Partitions & Superblocks", "MBR, GPT, and volume geometry analysis"],
-    "view-imager": ["Forensic Disk Imager", "Bit-by-bit raw drive cloning with bad sector handling"],
-    "view-reports": ["Audit & Recovery Reports", "Cryptographic manifests and session audit trail"],
-    "view-settings": ["System Settings", "Configure theme, carve buffers, and defaults"],
-  };
+    state.currentPath = data.current_path;
+    state.currentDirectoryData = data;
+    state.activeTargetDisk = data.current_path;
 
-  const [title, subtitle] = titles[viewId] || ["Data Recovery", "Forensic Suite"];
-  document.getElementById("page-title").textContent = title;
-  document.getElementById("page-subtitle").textContent = subtitle;
+    if (addToHistory) {
+      if (state.historyIndex < state.history.length - 1) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+      }
+      state.history.push(data.current_path);
+      state.historyIndex = state.history.length - 1;
+    }
+    updateHistoryButtons();
 
-  // View-specific data refreshing
-  if (viewId === "view-hex" && state.currentTarget) {
-    loadHexView(state.currentHexOffset);
-  } else if (viewId === "view-partitions" && state.currentTarget) {
-    loadPartitions();
-  } else if (viewId === "view-files") {
-    loadCarvedFiles();
+    // Render Breadcrumbs
+    renderBreadcrumbs(data.breadcrumbs);
+
+    // Update Storage Footer Bar
+    if (data.disk_usage && data.disk_usage.free_formatted) {
+      document.getElementById("sidebar-storage-text").textContent = `${data.disk_usage.free_formatted} Free`;
+      document.getElementById("sidebar-storage-bar").style.width = `${data.disk_usage.percent}%`;
+    }
+
+    // Render Items
+    renderCurrentItems();
+
+  } catch (err) {
+    document.getElementById("folder-stats-text").textContent = `Error loading directory: ${err.message}`;
   }
 }
 
-// Set Active Storage Target
-function setActiveTarget(path) {
-  state.currentTarget = path;
-  document.getElementById("footer-active-target").textContent = path;
-  document.getElementById("footer-active-target").title = path;
-  document.getElementById("scanner-target-label").textContent = path;
-  document.getElementById("input-custom-target").value = path;
-  document.getElementById("input-image-source").value = path;
+function updateHistoryButtons() {
+  document.getElementById("btn-nav-back").disabled = state.historyIndex <= 0;
+  document.getElementById("btn-nav-forward").disabled = state.historyIndex >= state.history.length - 1;
+  document.getElementById("btn-nav-up").disabled = !state.currentDirectoryData || !state.currentDirectoryData.parent_path;
 }
 
-// Load Storage Devices & Disk Images
-async function loadStorageTargets() {
-  const tbodyDev = document.getElementById("tbody-devices");
-  const tbodyImg = document.getElementById("tbody-images");
+function renderBreadcrumbs(crumbs = []) {
+  const container = document.getElementById("breadcrumb-container");
+  container.innerHTML = crumbs
+    .map((c, idx) => {
+      const isLast = idx === crumbs.length - 1;
+      return `
+      <span class="breadcrumb-item ${isLast ? "active" : ""}" onclick="navigateTo('${c.path}')">${c.name}</span>
+      ${!isLast ? '<span class="breadcrumb-separator">/</span>' : ""}
+    `;
+    })
+    .join("");
+}
 
-  tbodyDev.innerHTML = '<tr><td colspan="8" class="text-center text-zinc-500 py-6">Scanning block devices...</td></tr>';
-  tbodyImg.innerHTML = '<tr><td colspan="5" class="text-center text-zinc-500 py-6">Searching for disk images...</td></tr>';
+// --- Sidebar Drives & Quick Access ---
 
+async function loadSidebar() {
+  // 1. Quick Access Locations
+  try {
+    const res = await fetch("/api/fs/quick_access");
+    const data = await res.json();
+    const qaContainer = document.getElementById("sidebar-quick-access");
+    if (data.locations) {
+      qaContainer.innerHTML = data.locations
+        .map((loc) => {
+          return `
+          <button class="nav-item truncate" onclick="navigateTo('${loc.path}')">
+            <svg class="w-4 h-4 mr-2.5 text-zinc-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+            </svg>
+            <span class="truncate">${loc.name}</span>
+          </button>
+        `;
+        })
+        .join("");
+    }
+  } catch (err) {}
+
+  // 2. Drives and Volumes
   try {
     const res = await fetch("/api/devices");
     const data = await res.json();
+    const drivesContainer = document.getElementById("sidebar-drives-list");
+    let html = "";
 
-    // Render Block Devices
-    if (!data.devices || data.devices.length === 0) {
-      tbodyDev.innerHTML = '<tr><td colspan="8" class="text-center text-zinc-500 py-6">No system block devices found.</td></tr>';
-    } else {
-      tbodyDev.innerHTML = data.devices
-        .map((d) => {
-          const isSelected = state.currentTarget === d.path;
-          const readBadge = d.readable
-            ? '<span class="badge-success badge-zinc">Readable</span>'
-            : '<span class="badge-danger badge-zinc">Root Required</span>';
-          return `
-          <tr class="${isSelected ? "bg-zinc-800/40" : ""}">
-            <td class="font-mono font-medium text-zinc-200">${d.path}</td>
-            <td>${d.model}</td>
-            <td><span class="badge-zinc uppercase text-[10px]">${d.type}</span></td>
-            <td class="font-mono text-xs">${d.fstype}</td>
-            <td class="font-mono">${d.size_formatted}</td>
-            <td class="text-zinc-400 text-xs">${d.mountpoint}</td>
-            <td>${readBadge}</td>
-            <td class="text-right">
-              <button onclick="selectTarget('${d.path}')" class="btn btn-secondary text-xs py-1 px-2.5">
-                ${isSelected ? "Selected" : "Select"}
-              </button>
-            </td>
-          </tr>
+    // Primary system disk
+    if (data.devices) {
+      data.devices
+        .filter((d) => d.mountpoint && d.mountpoint !== "Unmounted" && d.mountpoint !== "[SWAP]")
+        .forEach((d) => {
+          html += `
+            <div class="drive-card" onclick="navigateTo('${d.mountpoint}')">
+              <div class="flex items-center space-x-2">
+                ${ICONS.hardDrive}
+                <div class="truncate text-xs font-semibold text-zinc-200">${d.label || d.name}</div>
+              </div>
+              <div class="text-[11px] text-zinc-400 font-mono mt-1">${d.size_formatted} &bull; ${d.fstype}</div>
+            </div>
+          `;
+        });
+    }
+
+    // Disk images (e.g. demo_disk.img)
+    if (data.images) {
+      data.images.forEach((img) => {
+        html += `
+          <div class="drive-card" onclick="selectCarveTarget('${img.path}')">
+            <div class="flex items-center space-x-2">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <div class="truncate text-xs font-semibold text-zinc-200">${img.name}</div>
+            </div>
+            <div class="text-[11px] text-emerald-400 font-mono mt-0.5">Raw Disk Image (${img.size_formatted})</div>
+          </div>
         `;
-        })
-        .join("");
+      });
     }
 
-    // Render Disk Images
-    if (!data.images || data.images.length === 0) {
-      tbodyImg.innerHTML = '<tr><td colspan="5" class="text-center text-zinc-500 py-6">No raw disk images found in standard search paths.</td></tr>';
-    } else {
-      tbodyImg.innerHTML = data.images
-        .map((img) => {
-          const isSelected = state.currentTarget === img.path;
-          return `
-          <tr class="${isSelected ? "bg-zinc-800/40" : ""}">
-            <td class="font-medium text-zinc-200">${img.name}</td>
-            <td class="font-mono text-zinc-400 text-xs">${img.path}</td>
-            <td class="font-mono">${img.size_formatted}</td>
-            <td><span class="badge-success badge-zinc">Readable</span></td>
-            <td class="text-right">
-              <button onclick="selectTarget('${img.path}')" class="btn btn-secondary text-xs py-1 px-2.5">
-                ${isSelected ? "Selected" : "Select"}
-              </button>
-            </td>
-          </tr>
-        `;
-        })
-        .join("");
-    }
-  } catch (err) {
-    tbodyDev.innerHTML = `<tr><td colspan="8" class="text-center text-red-400 py-6">Failed to load block devices: ${err.message}</td></tr>`;
-  }
-}
-
-// Global target selector
-window.selectTarget = function (path) {
-  setActiveTarget(path);
-  loadStorageTargets();
-};
-
-// Create Synthetic Test Disk Image
-async function createDemoImage() {
-  const btn = document.getElementById("btn-create-demo");
-  btn.disabled = true;
-  btn.innerHTML = '<span>Creating Sample...</span>';
-
-  try {
-    const res = await fetch("/api/demo/create", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ size_mb: 8, destination: "samples/demo_disk.img" }),
-    });
-    const data = await res.json();
-    if (data.success) {
-      setActiveTarget(data.image_info.image_path);
-      await loadStorageTargets();
-      switchView("view-scanner");
-    }
-  } catch (err) {
-    alert("Failed to create sample image: " + err.message);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = `
-      <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <polygon points="5 3 19 12 5 21 5 3"></polygon>
-      </svg>
-      <span>Create Sample Image</span>
-    `;
-  }
-}
-
-// Scanner Management
-async function startScan() {
-  if (!state.currentTarget) {
-    alert("Please select a target storage device or image first.");
-    switchView("view-targets");
-    return;
-  }
-
-  const mode = document.getElementById("select-scan-mode").value;
-  const category = document.getElementById("select-scan-category").value;
-
-  try {
-    const res = await fetch("/api/scan/start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        target: state.currentTarget,
-        mode: mode,
-        category: category,
-      }),
-    });
-    const data = await res.json();
-
-    if (data.success) {
-      document.getElementById("btn-scan-start").disabled = true;
-      document.getElementById("btn-scan-pause").disabled = false;
-      document.getElementById("btn-scan-stop").disabled = false;
-      document.getElementById("scanner-status-pill").className = "badge-success badge-zinc";
-      document.getElementById("scanner-status-pill").textContent = "Running";
-
-      if (state.scanPollingInterval) clearInterval(state.scanPollingInterval);
-      state.scanPollingInterval = setInterval(pollScanStatus, 300);
-    }
-  } catch (err) {
-    alert("Scan start failed: " + err.message);
-  }
-}
-
-async function pauseScan() {
-  const res = await fetch("/api/scan/pause", { method: "POST" });
-  const data = await res.json();
-  if (data.success) {
-    document.getElementById("scanner-status-pill").textContent = "Paused";
-    document.getElementById("btn-scan-pause").textContent = "Resume";
-    document.getElementById("btn-scan-pause").onclick = resumeScan;
-  }
-}
-
-async function resumeScan() {
-  const res = await fetch("/api/scan/resume", { method: "POST" });
-  const data = await res.json();
-  if (data.success) {
-    document.getElementById("scanner-status-pill").textContent = "Running";
-    document.getElementById("btn-scan-pause").textContent = "Pause";
-    document.getElementById("btn-scan-pause").onclick = pauseScan;
-  }
-}
-
-async function stopScan() {
-  await fetch("/api/scan/stop", { method: "POST" });
-  if (state.scanPollingInterval) clearInterval(state.scanPollingInterval);
-  document.getElementById("btn-scan-start").disabled = false;
-  document.getElementById("btn-scan-pause").disabled = true;
-  document.getElementById("btn-scan-stop").disabled = true;
-  document.getElementById("scanner-status-pill").textContent = "Stopped";
-  document.getElementById("scanner-status-pill").className = "badge-zinc";
-}
-
-async function pollScanStatus() {
-  try {
-    const res = await fetch("/api/scan/status");
-    const st = await res.json();
-
-    // Update telemetry
-    document.getElementById("scan-pct-text").textContent = `${st.progress_pct.toFixed(1)}%`;
-    document.getElementById("scan-bytes-text").textContent = `${formatBytes(st.bytes_scanned)} / ${formatBytes(st.total_bytes)}`;
-    document.getElementById("scan-progress-bar").style.width = `${st.progress_pct}%`;
-    document.getElementById("scan-speed-text").textContent = `${(st.scan_speed_bps / (1024 * 1024)).toFixed(1)} MB/s`;
-    document.getElementById("scan-elapsed-text").textContent = `${st.elapsed_seconds.toFixed(1)}s`;
-    document.getElementById("scan-eta-text").textContent = st.eta_seconds > 0 ? `${st.eta_seconds.toFixed(0)}s` : "--";
-
-    // Category Counters
-    const counts = st.category_counts || {};
-    document.getElementById("count-total").textContent = st.found_count;
-    document.getElementById("badge-carved-count").textContent = st.found_count;
-    document.getElementById("count-images").textContent = counts["Images"] || 0;
-    document.getElementById("count-docs").textContent = counts["Documents"] || 0;
-    document.getElementById("count-archives").textContent = counts["Archives"] || 0;
-    document.getElementById("count-databases").textContent = counts["Databases"] || 0;
-    document.getElementById("count-media").textContent = counts["Media"] || 0;
-
-    // Report view stats
-    document.getElementById("rep-target").textContent = st.source_path || "None";
-    document.getElementById("rep-scanned").textContent = formatBytes(st.bytes_scanned);
-    document.getElementById("rep-count").textContent = st.found_count;
-
-    // Check completion
-    if (st.state === "completed" || st.state === "stopped" || st.state === "error") {
-      clearInterval(state.scanPollingInterval);
-      document.getElementById("btn-scan-start").disabled = false;
-      document.getElementById("btn-scan-pause").disabled = true;
-      document.getElementById("btn-scan-stop").disabled = true;
-      document.getElementById("scanner-status-pill").textContent = st.state.toUpperCase();
-      if (st.state === "completed") {
-        document.getElementById("scanner-status-pill").className = "badge-success badge-zinc";
-      }
-    }
-
-    // Refresh live stream table snippet
-    loadLiveStreamTable();
-  } catch (err) {
-    console.error("Poll status error:", err);
-  }
-}
-
-async function loadLiveStreamTable() {
-  try {
-    const res = await fetch("/api/scan/results?limit=10");
-    const data = await res.json();
-    const tbody = document.getElementById("tbody-live-stream");
-
-    if (!data.files || data.files.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-zinc-500 py-6">Scanning for file signatures...</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = data.files
-      .map((f) => {
-        return `
-        <tr>
-          <td class="font-mono font-medium text-zinc-200">${f.name}</td>
-          <td>${f.signature_name}</td>
-          <td><span class="badge-zinc text-[10px]">${f.category}</span></td>
-          <td class="font-mono">${formatBytes(f.size)}</td>
-          <td class="font-mono text-zinc-400">0x${f.start_offset.toString(16).toUpperCase()}</td>
-          <td class="font-mono text-emerald-400">${Math.round(f.confidence * 100)}%</td>
-        </tr>
-      `;
-      })
-      .join("");
+    drivesContainer.innerHTML = html || '<div class="text-xs text-zinc-500 px-2 py-1">No secondary drives</div>';
   } catch (err) {}
 }
 
-// Carved Files Browser & Recovery
-async function loadCarvedFiles() {
-  const tbody = document.getElementById("tbody-carved-files");
-  tbody.innerHTML = '<tr><td colspan="9" class="text-center text-zinc-500 py-6">Loading carved artifacts...</td></tr>';
+window.selectCarveTarget = function (imgPath) {
+  state.activeTargetDisk = imgPath;
+  openScannerModal(imgPath);
+};
 
-  const catParam = state.activeCategoryFilter !== "all" ? `&category=${state.activeCategoryFilter}` : "";
-  const searchParam = state.searchQuery ? `&search=${encodeURIComponent(state.searchQuery)}` : "";
+// --- Item Rendering (Grid & List Views) ---
 
-  try {
-    const res = await fetch(`/api/scan/results?limit=200${catParam}${searchParam}`);
-    const data = await res.json();
+function renderCurrentItems() {
+  const gridContainer = document.getElementById("grid-container");
+  const tbodyList = document.getElementById("tbody-file-list");
+  const search = state.searchQuery.toLowerCase();
+  const filter = state.categoryFilter;
 
-    if (!data.files || data.files.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" class="text-center text-zinc-500 py-8">No carved files matching the filter.</td></tr>';
-      return;
-    }
+  if (state.mode === "live") {
+    if (!state.currentDirectoryData) return;
+    const folders = state.currentDirectoryData.folders || [];
+    const files = state.currentDirectoryData.files || [];
 
-    tbody.innerHTML = data.files
-      .map((f) => {
-        const isChecked = state.selectedFileIds.has(f.id) ? "checked" : "";
-        const statusBadge =
-          f.status === "Recovered"
-            ? '<span class="badge-success badge-zinc">Recovered</span>'
-            : '<span class="badge-zinc">Carved</span>';
+    // Filter folders and files
+    const filteredFolders = folders.filter((f) => f.name.toLowerCase().includes(search));
+    const filteredFiles = files.filter((f) => {
+      if (search && !f.name.toLowerCase().includes(search)) return false;
+      if (filter === "all") return true;
+      const kindInfo = getFileKindInfo(f.extension);
+      if (filter === "images") return kindInfo.category === "images";
+      if (filter === "docs") return kindInfo.category === "docs";
+      if (filter === "media") return kindInfo.category === "media";
+      if (filter === "code") return kindInfo.category === "code";
+      if (filter === "archives") return kindInfo.category === "archives";
+      return true;
+    });
 
-        return `
-        <tr>
-          <td><input type="checkbox" class="file-chk rounded bg-zinc-800" data-id="${f.id}" ${isChecked} onchange="toggleFileSelect('${f.id}', this.checked)"></td>
-          <td class="font-mono font-medium text-zinc-200">${f.name}</td>
-          <td>${f.signature_name}</td>
-          <td><span class="badge-zinc text-[10px]">${f.category}</span></td>
-          <td class="font-mono">${formatBytes(f.size)}</td>
-          <td class="font-mono text-zinc-400">0x${f.start_offset.toString(16).toUpperCase()}</td>
-          <td class="font-mono text-emerald-400">${Math.round(f.confidence * 100)}%</td>
-          <td>${statusBadge}</td>
-          <td class="text-right space-x-1.5">
-            <button onclick="previewFile('${f.id}')" class="btn btn-secondary text-xs py-1 px-2">Preview</button>
-            <button onclick="recoverSingleFile('${f.id}')" class="btn btn-primary text-xs py-1 px-2">Recover</button>
+    const totalCount = filteredFolders.length + filteredFiles.length;
+    document.getElementById("folder-stats-text").textContent = `${totalCount} item${totalCount !== 1 ? "s" : ""}`;
+
+    // 1. Render Grid View
+    let gridHtml = "";
+
+    // Folders
+    filteredFolders.forEach((folder) => {
+      gridHtml += `
+        <div class="file-grid-item" onclick="selectItem(event, ${JSON.stringify(folder).replace(/"/g, '&quot;')})" ondblclick="navigateTo('${folder.path}')">
+          <div class="file-grid-thumbnail">${ICONS.folder}</div>
+          <div class="text-xs font-semibold text-zinc-200 truncate" title="${folder.name}">${folder.name}</div>
+          <div class="text-[11px] text-zinc-500 mt-0.5">Folder</div>
+        </div>
+      `;
+    });
+
+    // Files
+    filteredFiles.forEach((file) => {
+      const kindInfo = getFileKindInfo(file.extension);
+      let thumbContent = kindInfo.icon;
+      if (kindInfo.isImage) {
+        thumbContent = `<img src="/api/fs/file?path=${encodeURIComponent(file.path)}" loading="lazy" class="rounded">`;
+      }
+
+      gridHtml += `
+        <div class="file-grid-item" onclick="selectItem(event, ${JSON.stringify(file).replace(/"/g, '&quot;')})" data-path="${file.path}">
+          <div class="file-grid-thumbnail">${thumbContent}</div>
+          <div class="text-xs font-semibold text-zinc-200 truncate" title="${file.name}">${file.name}</div>
+          <div class="flex items-center justify-between text-[11px] text-zinc-400 font-mono mt-1">
+            <span>${file.size_formatted}</span>
+            <span class="text-zinc-500 uppercase">${file.extension || ""}</span>
+          </div>
+        </div>
+      `;
+    });
+
+    gridContainer.innerHTML = gridHtml || '<div class="col-span-full py-12 text-center text-zinc-500 text-xs">This folder is empty.</div>';
+
+    // 2. Render List View
+    let listHtml = "";
+    filteredFolders.forEach((folder) => {
+      listHtml += `
+        <tr onclick="selectItem(event, ${JSON.stringify(folder).replace(/"/g, '&quot;')})" ondblclick="navigateTo('${folder.path}')" class="cursor-pointer">
+          <td><input type="checkbox" class="rounded bg-zinc-800"></td>
+          <td class="font-medium text-zinc-200 flex items-center space-x-2">
+            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+            <span class="truncate">${folder.name}</span>
+          </td>
+          <td class="text-zinc-400">Folder</td>
+          <td class="font-mono text-zinc-500">--</td>
+          <td class="font-mono text-zinc-400 text-xs">${folder.modified}</td>
+          <td class="text-right">
+            <button onclick="navigateTo('${folder.path}')" class="btn btn-secondary text-xs py-0.5 px-2">Open</button>
           </td>
         </tr>
       `;
-      })
-      .join("");
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="9" class="text-center text-red-400 py-6">Error loading files: ${err.message}</td></tr>`;
+    });
+
+    filteredFiles.forEach((file) => {
+      const kindInfo = getFileKindInfo(file.extension);
+      listHtml += `
+        <tr onclick="selectItem(event, ${JSON.stringify(file).replace(/"/g, '&quot;')})" class="cursor-pointer">
+          <td><input type="checkbox" class="rounded bg-zinc-800"></td>
+          <td class="font-medium text-zinc-200 flex items-center space-x-2">
+            <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path></svg>
+            <span class="truncate">${file.name}</span>
+          </td>
+          <td class="text-zinc-400">${kindInfo.kind}</td>
+          <td class="font-mono text-zinc-300">${file.size_formatted}</td>
+          <td class="font-mono text-zinc-400 text-xs">${file.modified}</td>
+          <td class="text-right">
+            <button onclick="inspectFileHex('${file.path}')" class="btn btn-secondary text-xs py-0.5 px-2">Hex</button>
+          </td>
+        </tr>
+      `;
+    });
+
+    tbodyList.innerHTML = listHtml;
+  } else {
+    // Carve Mode: Display recovered / carved artifacts
+    renderCarvedItems();
   }
 }
 
-window.toggleFileSelect = function (id, checked) {
-  if (checked) {
-    state.selectedFileIds.add(id);
-  } else {
-    state.selectedFileIds.delete(id);
-  }
-};
+// --- Carved Artifacts View ---
 
-window.previewFile = async function (id) {
-  const modal = document.getElementById("modal-preview");
-  const modalBody = document.getElementById("modal-body");
-  const modalTitle = document.getElementById("modal-title");
-  const modalSub = document.getElementById("modal-subtitle");
-
-  modalTitle.textContent = "Loading file preview...";
-  modalSub.textContent = id;
-  modalBody.innerHTML = '<div class="text-zinc-500 font-sans">Reading artifact bytes...</div>';
-  modal.classList.remove("hidden");
-  modal.classList.add("flex");
-
-  document.getElementById("btn-modal-recover").onclick = () => {
-    recoverSingleFile(id);
-    modal.classList.add("hidden");
-    modal.classList.remove("flex");
-  };
+async function loadCarvedMode() {
+  state.mode = "carve";
+  updateModeButtons();
+  document.getElementById("folder-stats-text").textContent = "Loading carved artifacts...";
 
   try {
-    const res = await fetch(`/api/file/preview?id=${id}`);
-    if (!res.ok) throw new Error("Could not fetch preview");
-
-    const contentType = res.headers.get("Content-Type") || "";
-
-    if (contentType.startsWith("image/")) {
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      modalTitle.textContent = "Image Preview";
-      modalBody.innerHTML = `<img src="${url}" class="max-h-80 max-w-full rounded border border-zinc-800 object-contain">`;
-    } else {
-      const text = await res.text();
-      modalTitle.textContent = "Raw Text / Header Preview";
-      const cleanText = text.replace(/[\x00-\x08\x0E-\x1F]/g, ".");
-      modalBody.innerHTML = `<pre class="font-mono text-xs text-zinc-300 w-full overflow-auto whitespace-pre-wrap">${cleanText.substring(0, 4000)}</pre>`;
-    }
+    const res = await fetch("/api/scan/results?limit=500");
+    const data = await res.json();
+    state.carvedData = data.files || [];
+    renderCarvedItems();
   } catch (err) {
-    modalBody.innerHTML = `<div class="text-zinc-400 font-sans">Binary preview unavailable (${err.message}). Recover file to inspect locally.</div>`;
+    document.getElementById("folder-stats-text").textContent = "No scan active. Start a scan to discover files.";
   }
+}
+
+function renderCarvedItems() {
+  const gridContainer = document.getElementById("grid-container");
+  const tbodyList = document.getElementById("tbody-file-list");
+  const files = state.carvedData || [];
+  const search = state.searchQuery.toLowerCase();
+
+  const filtered = files.filter((f) => {
+    if (search && !f.name.toLowerCase().includes(search) && !f.signature_name.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  document.getElementById("folder-stats-text").textContent = `${filtered.length} carved file${filtered.length !== 1 ? "s" : ""}`;
+  document.getElementById("breadcrumb-container").innerHTML = `<span class="breadcrumb-item active">Carved & Recovered Artifacts (${filtered.length})</span>`;
+
+  // Grid
+  let gridHtml = "";
+  filtered.forEach((f) => {
+    const kindInfo = getFileKindInfo(f.extension);
+    let thumb = kindInfo.icon;
+    if (kindInfo.isImage) {
+      thumb = `<img src="/api/file/preview?id=${f.id}" loading="lazy" class="rounded">`;
+    }
+
+    gridHtml += `
+      <div class="file-grid-item" onclick="selectItem(event, ${JSON.stringify(f).replace(/"/g, '&quot;')})">
+        <div class="file-grid-thumbnail">${thumb}</div>
+        <div class="text-xs font-semibold text-zinc-200 truncate" title="${f.name}">${f.name}</div>
+        <div class="flex items-center justify-between text-[11px] font-mono mt-1">
+          <span class="text-zinc-400">${formatBytes(f.size)}</span>
+          <span class="text-emerald-400 font-bold">${Math.round(f.confidence * 100)}%</span>
+        </div>
+        <div class="text-[10px] text-zinc-500 font-mono mt-0.5 truncate">0x${f.start_offset.toString(16).toUpperCase()}</div>
+      </div>
+    `;
+  });
+
+  gridContainer.innerHTML = gridHtml || '<div class="col-span-full py-12 text-center text-zinc-500 text-xs">No carved files found yet. Run Deep Scan above.</div>';
+
+  // List
+  let listHtml = "";
+  filtered.forEach((f) => {
+    listHtml += `
+      <tr onclick="selectItem(event, ${JSON.stringify(f).replace(/"/g, '&quot;')})" class="cursor-pointer">
+        <td><input type="checkbox" class="rounded bg-zinc-800"></td>
+        <td class="font-medium text-zinc-200 truncate">${f.name}</td>
+        <td>${f.signature_name}</td>
+        <td class="font-mono text-zinc-300">${formatBytes(f.size)}</td>
+        <td class="font-mono text-zinc-400 text-xs">0x${f.start_offset.toString(16).toUpperCase()}</td>
+        <td class="text-right">
+          <button onclick="recoverSingleFile('${f.id}')" class="btn btn-primary text-xs py-0.5 px-2">Recover</button>
+        </td>
+      </tr>
+    `;
+  });
+  tbodyList.innerHTML = listHtml;
+}
+
+function updateModeButtons() {
+  const btnLive = document.getElementById("mode-btn-live");
+  const btnCarve = document.getElementById("mode-btn-carve");
+  if (state.mode === "live") {
+    btnLive.className = "flex-1 py-1 px-2 rounded-md text-xs font-semibold text-zinc-100 bg-zinc-800 shadow-sm flex items-center justify-center space-x-1.5 transition-all";
+    btnCarve.className = "flex-1 py-1 px-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 flex items-center justify-center space-x-1.5 transition-all";
+  } else {
+    btnCarve.className = "flex-1 py-1 px-2 rounded-md text-xs font-semibold text-zinc-100 bg-zinc-800 shadow-sm flex items-center justify-center space-x-1.5 transition-all";
+    btnLive.className = "flex-1 py-1 px-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 flex items-center justify-center space-x-1.5 transition-all";
+  }
+}
+
+// --- File Inspector & Preview Panel ---
+
+function selectItem(event, item) {
+  state.selectedItem = item;
+
+  // Highlight active card
+  document.querySelectorAll(".file-grid-item").forEach((el) => el.classList.remove("selected"));
+  if (event && event.currentTarget) {
+    event.currentTarget.classList.add("selected");
+  }
+
+  const previewBox = document.getElementById("inspector-preview-box");
+  const nameEl = document.getElementById("insp-name");
+  const sizeEl = document.getElementById("insp-size");
+  const kindEl = document.getElementById("insp-kind");
+  const modEl = document.getElementById("insp-modified");
+  const pathEl = document.getElementById("insp-path");
+  const carveMeta = document.getElementById("insp-carve-meta");
+
+  nameEl.textContent = item.name;
+  pathEl.textContent = item.path || item.source_path || item.name;
+
+  if (item.is_dir) {
+    previewBox.innerHTML = ICONS.folder;
+    sizeEl.textContent = "Folder";
+    kindEl.textContent = "Directory";
+    modEl.textContent = item.modified || "--";
+    carveMeta.classList.add("hidden");
+    document.getElementById("btn-insp-recover").disabled = true;
+    return;
+  }
+
+  document.getElementById("btn-insp-recover").disabled = false;
+  const isCarved = Boolean(item.start_offset !== undefined);
+
+  if (isCarved) {
+    sizeEl.textContent = formatBytes(item.size);
+    kindEl.textContent = item.signature_name || item.extension;
+    modEl.textContent = `Offset 0x${item.start_offset.toString(16).toUpperCase()}`;
+    carveMeta.classList.remove("hidden");
+    document.getElementById("insp-confidence").textContent = `${Math.round(item.confidence * 100)}% Verified`;
+
+    const kindInfo = getFileKindInfo(item.extension);
+    if (kindInfo.isImage) {
+      previewBox.innerHTML = `<img src="/api/file/preview?id=${item.id}" class="max-h-full max-w-full rounded object-contain">`;
+    } else {
+      previewBox.innerHTML = kindInfo.icon;
+    }
+  } else {
+    // Live file
+    sizeEl.textContent = item.size_formatted || formatBytes(item.size);
+    const kindInfo = getFileKindInfo(item.extension, item.mime_type);
+    kindEl.textContent = kindInfo.kind;
+    modEl.textContent = item.modified || "--";
+    carveMeta.classList.add("hidden");
+
+    if (kindInfo.isImage) {
+      previewBox.innerHTML = `<img src="/api/fs/file?path=${encodeURIComponent(item.path)}" class="max-h-full max-w-full rounded object-contain">`;
+    } else if (kindInfo.category === "media" && ["mp3", "wav", "ogg"].includes(item.extension)) {
+      previewBox.innerHTML = `<audio controls class="w-full"><source src="/api/fs/file?path=${encodeURIComponent(item.path)}"></audio>`;
+    } else {
+      previewBox.innerHTML = kindInfo.icon;
+    }
+  }
+}
+
+window.inspectFileHex = function (filePath) {
+  openHexModal(filePath, 0);
 };
 
 window.recoverSingleFile = async function (id) {
-  const dest = document.getElementById("input-recovery-dest").value || "/home/dell-5520/Recovered_Files";
   try {
     const res = await fetch("/api/recover", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_ids: [id], destination: dest }),
+      body: JSON.stringify({ file_ids: [id], destination: "/home/dell-5520/Recovered_Files" }),
     });
     const data = await res.json();
-    if (data.success && data.recovered_count > 0) {
-      alert(`File successfully recovered to: ${dest}`);
-      loadCarvedFiles();
+    if (data.success) {
+      alert("File extracted into /home/dell-5520/Recovered_Files");
+      loadCarvedMode();
     }
   } catch (err) {
     alert("Recovery failed: " + err.message);
   }
 };
 
-async function recoverSelectedFiles() {
-  if (state.selectedFileIds.size === 0) {
-    alert("Please select at least one file using the checkboxes.");
-    return;
-  }
+// --- Forensic Modals Logic ---
 
-  const dest = document.getElementById("input-recovery-dest").value || "/home/dell-5520/Recovered_Files";
-  const ids = Array.from(state.selectedFileIds);
-
-  try {
-    const res = await fetch("/api/recover", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_ids: ids, destination: dest }),
-    });
-    const data = await res.json();
-    if (data.success) {
-      alert(`Successfully recovered ${data.recovered_count} files into ${dest}`);
-      state.selectedFileIds.clear();
-      document.getElementById("check-select-all").checked = false;
-      loadCarvedFiles();
-    }
-  } catch (err) {
-    alert("Batch recovery error: " + err.message);
-  }
+function openScannerModal(targetPath) {
+  const modal = document.getElementById("modal-scanner");
+  document.getElementById("modal-scan-target").value = targetPath || state.activeTargetDisk || state.currentPath;
+  modal.classList.remove("hidden");
 }
 
-// Sector Hex Viewer
-async function loadHexView(offset = 0) {
-  if (!state.currentTarget) {
-    document.getElementById("hex-rows-container").innerHTML =
-      '<div class="text-zinc-500 py-4 text-center font-sans">No target selected. Select a disk or image in Storage Targets.</div>';
-    return;
-  }
+function openHexModal(targetPath, offset = 0) {
+  const modal = document.getElementById("modal-hex");
+  modal.classList.remove("hidden");
+  loadModalHexView(targetPath, offset);
+}
 
-  state.currentHexOffset = offset;
-  const container = document.getElementById("hex-rows-container");
+async function loadModalHexView(targetPath, offset = 0) {
+  const container = document.getElementById("modal-hex-dump");
+  container.innerHTML = '<span class="text-zinc-500">Loading sector dump...</span>';
 
   try {
-    const res = await fetch(
-      `/api/hex?target=${encodeURIComponent(state.currentTarget)}&offset=${offset}&length=512&sector_size=${state.hexSectorSize}`
-    );
+    const res = await fetch(`/api/hex?target=${encodeURIComponent(targetPath)}&offset=${offset}&length=512`);
     const data = await res.json();
-
     if (data.error) {
-      container.innerHTML = `<div class="text-red-400 py-4 font-sans">${data.error}</div>`;
+      container.innerHTML = `<span class="text-red-400">${data.error}</span>`;
       return;
     }
 
-    document.getElementById("hex-current-offset").textContent = data.offset_hex;
-    document.getElementById("input-hex-offset").value = data.offset_hex;
-    document.getElementById("hex-current-sector").textContent = data.current_sector;
-    document.getElementById("hex-total-sectors").textContent = data.total_sectors;
+    document.getElementById("modal-hex-offset-input").value = data.offset_hex;
+    document.getElementById("modal-hex-sec-num").textContent = data.current_sector;
 
     container.innerHTML = data.rows
       .map((r) => {
         return `
-        <div class="flex hover:bg-zinc-900/60 py-0.5">
-          <div class="w-24 text-zinc-500">${r.offset_hex}</div>
-          <div class="w-64 text-zinc-200 tracking-wider">${r.hex_col1}</div>
-          <div class="w-64 text-zinc-200 tracking-wider">${r.hex_col2}</div>
+        <div class="flex hover:bg-zinc-900 py-0.5">
+          <div class="w-20 text-zinc-500">${r.offset_hex}</div>
+          <div class="w-56 text-zinc-200 tracking-wider">${r.hex_col1}</div>
+          <div class="w-56 text-zinc-200 tracking-wider">${r.hex_col2}</div>
           <div class="flex-1 text-emerald-400 font-mono tracking-tight select-text">|${r.ascii}|</div>
         </div>
       `;
       })
       .join("");
   } catch (err) {
-    container.innerHTML = `<div class="text-red-400 py-4 font-sans">Error reading hex sectors: ${err.message}</div>`;
+    container.innerHTML = `<span class="text-red-400">${err.message}</span>`;
   }
 }
 
-async function searchHexPattern() {
-  if (!state.currentTarget) return;
-  const pattern = document.getElementById("input-hex-search").value.trim();
-  const isHex = document.getElementById("check-search-is-hex").checked;
-
-  if (!pattern) return;
-
-  const card = document.getElementById("hex-search-results-card");
-  const matchesContainer = document.getElementById("hex-search-matches");
-  matchesContainer.innerHTML = '<span class="text-zinc-500">Searching storage sectors...</span>';
-  card.classList.remove("hidden");
+// Scanner Modal Controls
+async function startModalScan() {
+  const target = document.getElementById("modal-scan-target").value;
+  const mode = document.getElementById("modal-scan-mode").value;
 
   try {
-    const res = await fetch("/api/hex/search", {
+    const res = await fetch("/api/scan/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: state.currentTarget, pattern: pattern, is_hex: isHex }),
+      body: JSON.stringify({ target: target, mode: mode }),
     });
     const data = await res.json();
-
-    if (data.error) {
-      matchesContainer.innerHTML = `<span class="text-red-400">${data.error}</span>`;
-      return;
-    }
-
-    if (!data.matches || data.matches.length === 0) {
-      matchesContainer.innerHTML = '<span class="text-zinc-500">No pattern occurrences found in target.</span>';
-      return;
-    }
-
-    matchesContainer.innerHTML = data.matches
-      .map((m) => {
-        return `
-        <button onclick="jumpToOffset(${m.offset})" class="btn btn-secondary text-xs py-1 px-2 font-mono">
-          ${m.offset_hex} (Sector ${m.sector})
-        </button>
-      `;
-      })
-      .join("");
-  } catch (err) {
-    matchesContainer.innerHTML = `<span class="text-red-400">${err.message}</span>`;
-  }
-}
-
-window.jumpToOffset = function (offset) {
-  loadHexView(offset);
-};
-
-// Partitions & Superblocks Analysis
-async function loadPartitions() {
-  if (!state.currentTarget) return;
-
-  const mbrSummary = document.getElementById("mbr-summary");
-  const gptSummary = document.getElementById("gpt-summary");
-  const tbody = document.getElementById("tbody-partition-entries");
-  const fsContainer = document.getElementById("fs-details-container");
-
-  tbody.innerHTML = '<tr><td colspan="7" class="text-center text-zinc-500 py-6">Inspecting partition table...</td></tr>';
-
-  try {
-    const res = await fetch(`/api/partitions?target=${encodeURIComponent(state.currentTarget)}`);
-    const data = await res.json();
-
-    // MBR Summary
-    if (data.mbr && data.mbr.valid_signature) {
-      mbrSummary.innerHTML = `
-        <div class="text-zinc-200 font-mono">Status: Valid MBR Boot Signature (0x55AA)</div>
-        <div>Partitions: <span class="text-zinc-200 font-mono">${data.mbr.partition_count}</span></div>
-        <div>GPT Protective: <span class="font-mono">${data.mbr.is_gpt_protective ? "Yes" : "No"}</span></div>
-      `;
-    } else {
-      mbrSummary.innerHTML = '<div class="text-zinc-500">No valid MBR boot signature found at sector 0.</div>';
-    }
-
-    // GPT Summary
-    if (data.gpt) {
-      gptSummary.innerHTML = `
-        <div class="text-zinc-200 font-mono">Status: Valid GPT Header (EFI PART)</div>
-        <div>Partitions: <span class="text-zinc-200 font-mono">${data.gpt.partition_count}</span></div>
-        <div>Header Size: <span class="font-mono">${data.gpt.header_size} bytes</span></div>
-      `;
-    } else {
-      gptSummary.innerHTML = '<div class="text-zinc-500">No GUID Partition Table found at sector 1.</div>';
-    }
-
-    // Partition Entries Table
-    let allParts = [];
-    if (data.mbr && data.mbr.partitions) allParts = allParts.concat(data.mbr.partitions);
-    if (data.gpt && data.gpt.partitions) allParts = allParts.concat(data.gpt.partitions);
-
-    if (allParts.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-zinc-500 py-6">No partitions defined. Storage may be raw unpartitioned space.</td></tr>';
-    } else {
-      tbody.innerHTML = allParts
-        .map((p) => {
-          return `
-          <tr>
-            <td class="font-mono font-medium">${p.index}</td>
-            <td>${p.type_name || p.name || "Unknown"}</td>
-            <td>${p.bootable ? '<span class="badge-success badge-zinc">Active</span>' : '<span class="text-zinc-500">No</span>'}</td>
-            <td class="font-mono text-zinc-400">${p.start_lba}</td>
-            <td class="font-mono text-zinc-400">0x${(p.start_offset || p.start_lba * 512).toString(16).toUpperCase()}</td>
-            <td class="font-mono">${p.sector_count.toLocaleString()}</td>
-            <td class="font-mono text-zinc-200">${formatBytes(p.size_bytes)}</td>
-          </tr>
-        `;
-        })
-        .join("");
-    }
-
-    // Filesystem Details
-    const fs = data.filesystem;
-    if (fs && fs.detected) {
-      fsContainer.innerHTML = `
-        <div class="flex items-center space-x-2">
-          <span class="badge-success badge-zinc uppercase">${fs.fstype}</span>
-          <span class="font-semibold text-zinc-200">${fs.label}</span>
-        </div>
-        <div class="grid grid-cols-3 gap-3 pt-2 text-zinc-400 font-mono text-[11px]">
-          <div>Cluster Size: <span class="text-zinc-200">${fs.cluster_size || fs.block_size || 512} B</span></div>
-          <div>Total Volume Size: <span class="text-zinc-200">${formatBytes(fs.volume_size_bytes || 0)}</span></div>
-          <div>Sectors: <span class="text-zinc-200">${(fs.total_sectors || fs.total_blocks || 0).toLocaleString()}</span></div>
-        </div>
-      `;
-    } else {
-      fsContainer.innerHTML = '<div class="text-zinc-500">No recognized filesystem superblock found at root offsets.</div>';
-    }
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-red-400 py-6">Inspection error: ${err.message}</td></tr>`;
-  }
-}
-
-// Disk Imager (Cloning)
-async function startImaging() {
-  const source = document.getElementById("input-image-source").value.trim();
-  const dest = document.getElementById("input-image-dest").value.trim();
-
-  if (!source || !dest) {
-    alert("Please provide both source path and destination image path.");
-    return;
-  }
-
-  try {
-    const res = await fetch("/api/image/create", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source: source, dest: dest }),
-    });
-    const data = await res.json();
-
     if (data.success) {
-      document.getElementById("btn-start-imaging").disabled = true;
-      document.getElementById("btn-stop-imaging").disabled = false;
-      document.getElementById("imager-status-pill").textContent = "Cloning";
-      document.getElementById("imager-status-pill").className = "badge-success badge-zinc";
+      document.getElementById("modal-btn-start-scan").disabled = true;
+      document.getElementById("modal-btn-pause-scan").disabled = false;
+      document.getElementById("modal-btn-stop-scan").disabled = false;
+      document.getElementById("modal-scan-status-badge").textContent = "SCANNING";
+      document.getElementById("modal-scan-status-badge").className = "badge-success badge-zinc";
 
-      if (state.imagePollingInterval) clearInterval(state.imagePollingInterval);
-      state.imagePollingInterval = setInterval(pollImagerStatus, 300);
+      if (state.scanInterval) clearInterval(state.scanInterval);
+      state.scanInterval = setInterval(pollModalScan, 300);
     }
   } catch (err) {
-    alert("Imaging start failed: " + err.message);
+    alert("Scan error: " + err.message);
   }
 }
 
-async function stopImaging() {
-  await fetch("/api/image/stop", { method: "POST" });
-  if (state.imagePollingInterval) clearInterval(state.imagePollingInterval);
-  document.getElementById("btn-start-imaging").disabled = false;
-  document.getElementById("btn-stop-imaging").disabled = true;
-  document.getElementById("imager-status-pill").textContent = "Stopped";
-  document.getElementById("imager-status-pill").className = "badge-zinc";
-}
-
-async function pollImagerStatus() {
+async function pollModalScan() {
   try {
-    const res = await fetch("/api/image/status");
+    const res = await fetch("/api/scan/status");
     const st = await res.json();
 
-    document.getElementById("imager-pct-text").textContent = `${st.progress_pct.toFixed(1)}%`;
-    document.getElementById("imager-bytes-text").textContent = `${formatBytes(st.bytes_written)} / ${formatBytes(st.total_bytes)}`;
-    document.getElementById("imager-progress-bar").style.width = `${st.progress_pct}%`;
-    document.getElementById("imager-speed-text").textContent = `${(st.speed_bps / (1024 * 1024)).toFixed(1)} MB/s`;
-    document.getElementById("imager-elapsed-text").textContent = `${st.elapsed_seconds.toFixed(1)}s`;
-    document.getElementById("imager-eta-text").textContent = st.eta_seconds > 0 ? `${st.eta_seconds.toFixed(0)}s` : "--";
-    document.getElementById("imager-bad-sectors").textContent = st.bad_sectors_count;
+    document.getElementById("modal-scan-pct").textContent = `${st.progress_pct.toFixed(1)}%`;
+    document.getElementById("modal-scan-bytes").textContent = `${formatBytes(st.bytes_scanned)} / ${formatBytes(st.total_bytes)}`;
+    document.getElementById("modal-scan-progress").style.width = `${st.progress_pct}%`;
+    document.getElementById("modal-scan-speed").textContent = `${(st.scan_speed_bps / (1024 * 1024)).toFixed(1)} MB/s`;
+    document.getElementById("modal-scan-found").textContent = `${st.found_count} files`;
+    document.getElementById("modal-scan-eta").textContent = st.eta_seconds > 0 ? `${st.eta_seconds.toFixed(0)}s` : "--";
 
-    if (st.sha256) document.getElementById("imager-sha256").textContent = st.sha256;
-    if (st.md5) document.getElementById("imager-md5").textContent = st.md5;
-
-    if (st.state === "completed" || st.state === "stopped" || st.state === "error") {
-      clearInterval(state.imagePollingInterval);
-      document.getElementById("btn-start-imaging").disabled = false;
-      document.getElementById("btn-stop-imaging").disabled = true;
-      document.getElementById("imager-status-pill").textContent = st.state.toUpperCase();
-      if (st.state === "completed") {
-        document.getElementById("imager-status-pill").className = "badge-success badge-zinc";
-      }
+    if (st.state === "completed" || st.state === "stopped") {
+      clearInterval(state.scanInterval);
+      document.getElementById("modal-btn-start-scan").disabled = false;
+      document.getElementById("modal-btn-pause-scan").disabled = true;
+      document.getElementById("modal-btn-stop-scan").disabled = true;
+      document.getElementById("modal-scan-status-badge").textContent = st.state.toUpperCase();
+      // Auto-switch to carved files view
+      loadCarvedMode();
     }
   } catch (err) {}
 }
 
-// App Initialization & Event Listeners
+// --- App Initialization & Event Listeners ---
+
 document.addEventListener("DOMContentLoaded", () => {
-  // Navigation tabs
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const view = btn.getAttribute("data-view");
-      switchView(view);
-    });
+  // Mode switchers
+  document.getElementById("mode-btn-live").addEventListener("click", () => {
+    navigateTo(state.currentPath || "~");
+  });
+  document.getElementById("mode-btn-carve").addEventListener("click", loadCarvedMode);
+
+  // Top navigation buttons
+  document.getElementById("btn-nav-back").addEventListener("click", () => {
+    if (state.historyIndex > 0) {
+      state.historyIndex--;
+      navigateTo(state.history[state.historyIndex], false);
+    }
   });
 
-  // Top header quick actions
-  document.getElementById("btn-create-demo").addEventListener("click", createDemoImage);
-  document.getElementById("btn-quick-start-scan").addEventListener("click", () => {
-    switchView("view-scanner");
-    startScan();
+  document.getElementById("btn-nav-forward").addEventListener("click", () => {
+    if (state.historyIndex < state.history.length - 1) {
+      state.historyIndex++;
+      navigateTo(state.history[state.historyIndex], false);
+    }
   });
 
-  // Targets view
-  document.getElementById("btn-refresh-devices").addEventListener("click", loadStorageTargets);
-  document.getElementById("btn-set-custom-target").addEventListener("click", () => {
-    const val = document.getElementById("input-custom-target").value.trim();
-    if (val) setActiveTarget(val);
+  document.getElementById("btn-nav-up").addEventListener("click", () => {
+    if (state.currentDirectoryData && state.currentDirectoryData.parent_path) {
+      navigateTo(state.currentDirectoryData.parent_path);
+    }
   });
 
-  // Scanner controls
-  document.getElementById("btn-scan-start").addEventListener("click", startScan);
-  document.getElementById("btn-scan-pause").addEventListener("click", pauseScan);
-  document.getElementById("btn-scan-stop").addEventListener("click", stopScan);
-  document.getElementById("btn-view-all-carved").addEventListener("click", () => switchView("view-files"));
-
-  // Carved files view
-  document.getElementById("input-files-search").addEventListener("input", (e) => {
+  // Search input
+  document.getElementById("input-search").addEventListener("input", (e) => {
     state.searchQuery = e.target.value.trim();
-    loadCarvedFiles();
+    renderCurrentItems();
   });
 
+  // View switchers
+  document.getElementById("btn-view-grid").addEventListener("click", () => {
+    state.viewLayout = "grid";
+    document.getElementById("btn-view-grid").className = "p-1.5 rounded text-zinc-100 bg-zinc-800";
+    document.getElementById("btn-view-list").className = "p-1.5 rounded text-zinc-400 hover:text-zinc-200";
+    document.getElementById("grid-container").classList.remove("hidden");
+    document.getElementById("list-container").classList.add("hidden");
+  });
+
+  document.getElementById("btn-view-list").addEventListener("click", () => {
+    state.viewLayout = "list";
+    document.getElementById("btn-view-list").className = "p-1.5 rounded text-zinc-100 bg-zinc-800";
+    document.getElementById("btn-view-grid").className = "p-1.5 rounded text-zinc-400 hover:text-zinc-200";
+    document.getElementById("grid-container").classList.add("hidden");
+    document.getElementById("list-container").classList.remove("hidden");
+  });
+
+  // Sort dropdown
+  document.getElementById("select-sort").addEventListener("change", (e) => {
+    state.sort = e.target.value;
+    navigateTo(state.currentPath);
+  });
+
+  // Category filter pills
   document.querySelectorAll(".pill-btn").forEach((pill) => {
     pill.addEventListener("click", () => {
       document.querySelectorAll(".pill-btn").forEach((p) => p.classList.remove("active"));
       pill.classList.add("active");
-      state.activeCategoryFilter = pill.getAttribute("data-cat");
-      loadCarvedFiles();
+      state.categoryFilter = pill.getAttribute("data-filter");
+      renderCurrentItems();
     });
   });
 
-  document.getElementById("check-select-all").addEventListener("change", (e) => {
-    const checked = e.target.checked;
-    document.querySelectorAll(".file-chk").forEach((chk) => {
-      chk.checked = checked;
-      const id = chk.getAttribute("data-id");
-      toggleFileSelect(id, checked);
-    });
-  });
-
-  document.getElementById("btn-recover-selected").addEventListener("click", recoverSelectedFiles);
-
-  // Hex viewer controls
-  document.getElementById("btn-hex-jump").addEventListener("click", () => {
-    const inputVal = document.getElementById("input-hex-offset").value.trim();
-    const offset = inputVal.startsWith("0x") ? parseInt(inputVal, 16) : parseInt(inputVal, 10);
-    if (!isNaN(offset)) loadHexView(offset);
-  });
-
-  document.getElementById("btn-hex-prev-sec").addEventListener("click", () => {
-    const nextOffset = Math.max(0, state.currentHexOffset - state.hexSectorSize);
-    loadHexView(nextOffset);
-  });
-
-  document.getElementById("btn-hex-next-sec").addEventListener("click", () => {
-    const nextOffset = state.currentHexOffset + state.hexSectorSize;
-    loadHexView(nextOffset);
-  });
-
-  document.getElementById("btn-hex-search").addEventListener("click", searchHexPattern);
-
-  // Partitions view
-  document.getElementById("btn-inspect-partitions").addEventListener("click", loadPartitions);
-
-  // Imager controls
-  document.getElementById("btn-start-imaging").addEventListener("click", startImaging);
-  document.getElementById("btn-stop-imaging").addEventListener("click", stopImaging);
-
-  // Modal close
-  document.getElementById("btn-close-modal").addEventListener("click", () => {
-    document.getElementById("modal-preview").classList.add("hidden");
-    document.getElementById("modal-preview").classList.remove("flex");
-  });
-  document.getElementById("btn-modal-close").addEventListener("click", () => {
-    document.getElementById("modal-preview").classList.add("hidden");
-    document.getElementById("modal-preview").classList.remove("flex");
-  });
-
-  // Settings
-  document.getElementById("select-theme").addEventListener("change", (e) => {
-    document.documentElement.setAttribute("data-theme", e.target.value);
-  });
-  document.getElementById("btn-save-settings").addEventListener("click", () => {
-    const theme = document.getElementById("select-theme").value;
-    const dest = document.getElementById("input-setting-dest").value;
-    const secSize = parseInt(document.getElementById("select-sector-size").value);
-    state.hexSectorSize = secSize;
-    document.getElementById("input-recovery-dest").value = dest;
-    document.documentElement.setAttribute("data-theme", theme);
-    alert("Settings saved successfully.");
-  });
-
-  // Initial loads
-  loadStorageTargets();
-
-  // If demo image already exists, auto-select it as default
-  fetch("/api/devices").then((r) => r.json()).then((data) => {
-    const demo = data.images && data.images.find((i) => i.name.includes("demo"));
-    if (demo) {
-      setActiveTarget(demo.path);
+  // Inspector toggle
+  const toggleInsp = () => {
+    state.inspectorVisible = !state.inspectorVisible;
+    const panel = document.getElementById("inspector-panel");
+    const btn = document.getElementById("btn-toggle-inspector");
+    if (state.inspectorVisible) {
+      panel.classList.remove("hidden");
+      btn.classList.add("active");
+    } else {
+      panel.classList.add("hidden");
+      btn.classList.remove("active");
     }
+  };
+  document.getElementById("btn-toggle-inspector").addEventListener("click", toggleInsp);
+  document.getElementById("btn-close-inspector").addEventListener("click", toggleInsp);
+
+  // Quick Action: Scan current drive
+  document.getElementById("btn-scan-current-drive").addEventListener("click", () => {
+    openScannerModal(state.currentPath);
   });
+
+  // Forensic Sidebar Tools
+  document.getElementById("nav-btn-scanner").addEventListener("click", () => openScannerModal());
+  document.getElementById("nav-btn-hex").addEventListener("click", () => openHexModal(state.activeTargetDisk || state.currentPath));
+  document.getElementById("nav-btn-partitions").addEventListener("click", () => {
+    window.open(`/api/partitions?target=${encodeURIComponent(state.activeTargetDisk || state.currentPath)}`, "_blank");
+  });
+  document.getElementById("nav-btn-imager").addEventListener("click", () => {
+    alert(`To clone a drive bit-by-bit, use CLI command:\npython3 run.py --cli image <source> <dest.img>`);
+  });
+  document.getElementById("nav-btn-reports").addEventListener("click", () => {
+    window.open("/api/report?format=html", "_blank");
+  });
+
+  // Modal Closers
+  document.querySelectorAll(".modal-close").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      btn.closest(".modal-overlay").classList.add("hidden");
+    });
+  });
+
+  // Scanner modal events
+  document.getElementById("modal-btn-start-scan").addEventListener("click", startModalScan);
+  document.getElementById("modal-btn-stop-scan").addEventListener("click", async () => {
+    await fetch("/api/scan/stop", { method: "POST" });
+    if (state.scanInterval) clearInterval(state.scanInterval);
+    document.getElementById("modal-btn-start-scan").disabled = false;
+    document.getElementById("modal-btn-pause-scan").disabled = true;
+    document.getElementById("modal-btn-stop-scan").disabled = true;
+    document.getElementById("modal-scan-status-badge").textContent = "STOPPED";
+  });
+
+  // Hex Modal Jump
+  document.getElementById("modal-btn-hex-jump").addEventListener("click", () => {
+    const val = document.getElementById("modal-hex-offset-input").value.trim();
+    const offset = val.startsWith("0x") ? parseInt(val, 16) : parseInt(val, 10);
+    if (!isNaN(offset)) loadModalHexView(state.activeTargetDisk || state.currentPath, offset);
+  });
+
+  // Refresh drives
+  document.getElementById("btn-refresh-sidebar-drives").addEventListener("click", loadSidebar);
+
+  // Initial Load: Start at user's home folder
+  loadSidebar();
+  navigateTo("~");
 });

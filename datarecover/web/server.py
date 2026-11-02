@@ -21,6 +21,7 @@ from ..hexviewer import read_sector_view, search_pattern_in_target
 from ..imager import DiskImager
 from ..sample_generator import create_sample_disk_image
 from ..reporter import generate_html_report, generate_json_report, generate_csv_report
+from ..filemanager import list_directory, get_quick_access_locations
 
 # Shared Global State
 scanner_instance: Optional[CarverScanner] = None
@@ -74,6 +75,46 @@ class RecoveryAPIHandler(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed_url.query)
 
         # API Endpoints
+        if path == "/api/fs/browse":
+            target_path = query.get("path", [None])[0]
+            sort_by = query.get("sort", ["name"])[0]
+            order = query.get("order", ["asc"])[0]
+            show_hidden = query.get("hidden", ["0"])[0] in ("1", "true")
+            res = list_directory(target_path, sort_by=sort_by, order=order, show_hidden=show_hidden)
+            self._send_json(res)
+            return
+
+        if path == "/api/fs/quick_access":
+            locs = get_quick_access_locations()
+            self._send_json({"locations": locs})
+            return
+
+        if path == "/api/fs/file":
+            file_path = query.get("path", [None])[0]
+            if not file_path or not os.path.exists(file_path) or not os.path.isfile(file_path):
+                self._send_error("File not found", status=404)
+                return
+
+            try:
+                stat = os.stat(file_path)
+                mime, _ = mimetypes.guess_type(file_path)
+                mime = mime or "application/octet-stream"
+
+                max_read = 5 * 1024 * 1024  # Max 5MB preview
+                with open(file_path, "rb") as f:
+                    content = f.read(max_read)
+
+                self.send_response(200)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(content)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(content)
+                return
+            except Exception as e:
+                self._send_error(str(e), status=500)
+                return
+
         if path == "/api/devices":
             extra_dir = query.get("dir", [None])[0]
             data = get_all_storage_targets(extra_dir)
